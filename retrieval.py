@@ -1,4 +1,3 @@
-import re
 
 from database import get_connection
 
@@ -9,18 +8,17 @@ def find_symbols(question):
             SELECT symbol FROM asset_price_history_yearly
             UNION
             SELECT symbol FROM asset_price_history_daily
+            UNION
+            SELECT symbol FROM stock_news
         """).fetchall()
 
-    available_symbols = [row["symbol"] for row in rows]
+    available_symbols = {row["symbol"] for row in rows}
     question_upper = question.upper()
 
     return [
         symbol
         for symbol in available_symbols
-        if re.search(
-            rf"(?<![A-Z0-9]){re.escape(symbol.upper())}(?![A-Z0-9])",
-            question_upper
-        )
+        if symbol.upper() in question_upper
     ]
 
 
@@ -39,46 +37,22 @@ def retrieve_data(question):
 
         price_history = connection.execute("""
             SELECT symbol, datetime, open, high, low, close, volume
-            FROM (
-                SELECT *,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY symbol
-                        ORDER BY datetime DESC
-                    ) AS row_number
-                FROM asset_price_history_yearly
-                WHERE symbol = ANY(%s)
-            ) prices
-            WHERE row_number <= 30
-            ORDER BY symbol, datetime DESC
+            FROM asset_price_history_yearly
+            WHERE symbol = ANY(%s)
+            ORDER BY symbol, datetime ASC
         """, (symbols,)).fetchall()
 
         intraday_history = connection.execute("""
             SELECT symbol, datetime, open, high, low, close, volume
-            FROM (
-                SELECT *,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY symbol
-                        ORDER BY datetime DESC
-                    ) AS row_number
-                FROM asset_price_history_daily
-                WHERE symbol = ANY(%s)
-            ) prices
-            WHERE row_number <= 12
-            ORDER BY symbol, datetime DESC
+            FROM asset_price_history_daily
+            WHERE symbol = ANY(%s)
+            ORDER BY symbol, datetime ASC
         """, (symbols,)).fetchall()
 
         news = connection.execute("""
             SELECT symbol, datetime, headline, summary, source, url
-            FROM (
-                SELECT *,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY symbol
-                        ORDER BY datetime DESC
-                    ) AS row_number
-                FROM stock_news
-                WHERE symbol = ANY(%s)
-            ) articles
-            WHERE row_number <= 5
+            FROM stock_news
+            WHERE symbol = ANY(%s)
             ORDER BY symbol, datetime DESC
         """, (symbols,)).fetchall()
 
