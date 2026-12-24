@@ -1,61 +1,64 @@
-import torch
 
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from pathlib import Path
 
-MODEL_PATH = "/Users/hassennachar/developments/2026/ia-practice/models/finance-specialist-v7"
+from mlx_vlm import load, generate
+from mlx_vlm.prompt_utils import apply_chat_template
+from mlx_vlm.utils import load_config
 
-device = "mps" if torch.backends.mps.is_available() else "cpu"
 
-tokenizer = None
+MODEL_PATH = str(
+    Path.home() / "developments/2026/ia-practice/models/gemma-4-e2b"
+)
+
 model = None
+processor = None
+config = None
 
 
 def load_model():
-    global tokenizer, model
+    global model, processor, config
 
-    print(f"Loading model on {device}...")
+    print(f"Loading Gemma 4 from {MODEL_PATH}...")
 
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+    model, processor = load(MODEL_PATH)
+    config = load_config(MODEL_PATH)
 
-    model_dtype = torch.float16 if device == "mps" else torch.float32
-
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL_PATH,
-        dtype=model_dtype
-    ).to(device)
-
-    model.eval()
-
-    print("Finance Specialist ready!")
+    print("Gemma 4 ready!")
 
 
 def generate_answer(messages):
 
-    if model is None or tokenizer is None:
+    if model is None or processor is None:
         raise RuntimeError("Model has not been loaded.")
 
-    prompt = tokenizer.apply_chat_template(
-        messages,
-        tokenize=False,
-        add_generation_prompt=True
-    )
+    # Convert conversation messages into a prompt.
+    conversation = []
 
-    inputs = tokenizer(
+    for message in messages:
+        role = message.get("role", "user").capitalize()
+        content = message.get("content", "")
+
+        conversation.append(f"{role}: {content}")
+
+    prompt = "\n\n".join(conversation)
+
+    # Apply Gemma's chat template.
+    formatted_prompt = apply_chat_template(
+        processor,
+        config,
         prompt,
-        return_tensors="pt"
-    ).to(device)
-
-    with torch.inference_mode():
-        outputs = model.generate(
-            **inputs,
-            max_new_tokens=400,
-            do_sample=False,
-            pad_token_id=tokenizer.eos_token_id
-        )
-
-    response = tokenizer.decode(
-        outputs[0][inputs["input_ids"].shape[1]:],
-        skip_special_tokens=True
+        num_images=0
     )
 
-    return response.strip()
+    # Generate response.
+    response = generate(
+        model,
+        processor,
+        formatted_prompt,
+        image=None,
+        max_tokens=400,
+        temperature=0.0,
+        verbose=False
+    )
+
+    return str(response).strip()
