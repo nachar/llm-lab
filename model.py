@@ -1,80 +1,97 @@
 import gc
-import torch
+import threading
 
-from transformers import AutoTokenizer, AutoModelForCausalLM
+import mlx.core as mx
+from mlx_vlm import load, generate
 
 
-MODEL_PATH = "/Users/hassennachar/developments/2026/ia-practice/models/llama-3.2-1b"
+MODEL_PATH = "/Users/hassennachar/developments/2026/ia-practice/models/qwen3.5-2b-4bit"
 
-MAX_INPUT_TOKENS = 1024
-MAX_NEW_TOKENS = 250
+MAX_INPUT_TOKENS = 512
+MAX_NEW_TOKENS = 128
 
-device = "mps" if torch.backends.mps.is_available() else "cpu"
+MAX_MEMORY = 3 * 1024**3
+MAX_CACHE = 256 * 1024**2
 
-tokenizer = None
 model = None
+processor = None
+
+generation_lock = threading.Lock()
 
 
 def load_model():
-    global tokenizer, model
+    global model, processor
 
-    print(f"Loading Llama 3.2 1B on {device}...")
+    print("Configuring MLX memory limits...")
 
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
+    mx.set_memory_limit(MAX_MEMORY)
+    mx.set_cache_limit(MAX_CACHE)
 
-    model_dtype = torch.float16 if device == "mps" else torch.float32
+    print(f"MLX memory limit: {MAX_MEMORY / 1024**3:.1f} GB")
+    print(f"MLX cache limit: {MAX_CACHE / 1024**2:.0f} MB")
 
-    model = AutoModelForCausalLM.from_pretrained(
-        MODEL_PATH,
-        torch_dtype=model_dtype,
-        low_cpu_mem_usage=True
-    ).to(device)
+    print("Loading Qwen3.5 2B 4-bit...")
 
-    model.eval()
+    model, processor = load(MODEL_PATH)
 
-    print("Llama 3.2 1B ready!")
+    gc.collect()
+    mx.clear_cache()
+
+    print("Qwen3.5 2B ready!")
 
 
 def generate_answer(messages):
 
-    if model is None or tokenizer is None:
+    if model is None or processor is None:
         raise RuntimeError("Model has not been loaded.")
 
-    prompt = ""
+    # Only one generation at a time
+    with generation_lock:
 
-    for message in messages:
-        role = message["role"]
-        content = message["content"]
-
-        prompt += f"{role.capitalize()}: {content}\n"
-
-    prompt += "Assistant:"
-
-    inputs = tokenizer(
-        prompt,
-        return_tensors="pt",
-        truncation=True,
-        max_length=MAX_INPUT_TOKENS
-    ).to(device)
-
-    with torch.inference_mode():
-        outputs = model.generate(
-            **inputs,
-            max_new_tokens=MAX_NEW_TOKENS,
-            do_sample=False,
-            pad_token_id=tokenizer.eos_token_id,
-            use_cache=True
+        prompt = processor.apply_chat_template(
+            messages,
+            tokenize=False,
+            add_generation_prompt=True
         )
 
-    response = tokenizer.decode(
-        outputs[0][inputs["input_ids"].shape[1]:],
-        skip_special_tokens=True
-    )
+        tokenizer = processor.tokenizer
 
-    del inputs, outputs
-    gc.collect()
+        # Tokenize and enforce input limit
+        input_tokens = tokenizer.encode(
+            prompt,
+            add_special_tokens=False
+        )
 
-    if device == "mps":
-        torch.mps.empty_cache()
+        if len(input_tokens) > MAX_INPUT_TOKENS:
+            input_tokens = input_tokens[-MAX_INPUT_TOKENS:]
 
-    return response.strip()
+        prompt = tokenizer.decode(
+            input_tokens,
+            skip_special_tokens=False
+        )
+
+        print(f"Input tokens: {len(input_tokens)}")
+
+        mx.reset_peak_memory()
+
+        try:
+            result = generate(
+                model,
+                processor,
+                prompt=prompt,
+                max_tokens=MAX_NEW_TOKENS,
+                verbose=False
+            )
+
+            response = result.text
+
+            print(
+                f"MLX peak memory: "
+                f"{mx.get_peak_memory() / 1024**3:.2f} GB"
+            )
+
+            return response.strip()
+
+        finally:
+            gc.collect()
+            mx.clear_cache()
