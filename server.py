@@ -22,6 +22,7 @@ app = FastAPI(
 
 class AskRequest(BaseModel):
     question: str
+    symbols: list[str]
 
 
 @app.get("/health")
@@ -35,7 +36,7 @@ def health():
 @app.post("/ask")
 def ask(request: AskRequest):
 
-    retrieved_data = retrieve_data(request.question)
+    retrieved_data = retrieve_data(request.symbols)
 
     messages = build_messages(
         request.question,

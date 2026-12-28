@@ -1,30 +1,6 @@
-
 from database import get_connection
 
-
-def find_symbols(question):
-    with get_connection() as connection:
-        rows = connection.execute("""
-            SELECT symbol FROM asset_price_history_yearly
-            UNION
-            SELECT symbol FROM asset_price_history_daily
-            UNION
-            SELECT symbol FROM stock_news
-        """).fetchall()
-
-    available_symbols = {row["symbol"] for row in rows}
-    question_upper = question.upper()
-
-    return [
-        symbol
-        for symbol in available_symbols
-        if symbol.upper() in question_upper
-    ]
-
-
-def retrieve_data(question):
-    symbols = find_symbols(question)
-
+def retrieve_data(symbols):
     if not symbols:
         return {
             "symbols": [],
