@@ -26,7 +26,7 @@ def retrieve_data(symbols):
         """, (symbols,)).fetchall()
 
         news = connection.execute("""
-            SELECT symbol, datetime, headline, summary, source, url
+            SELECT symbol, datetime, headline, summary
             FROM stock_news
             WHERE symbol = ANY(%s)
             ORDER BY symbol, datetime DESC
