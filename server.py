@@ -40,17 +40,18 @@ def ask(request: AskRequest):
     for symbol in request.symbols:
         retrieved_data = retrieve_data(symbol)
         conclusion_messages = build_conclusion_messages(retrieved_data)
-        print(f"SYMBOL {symbol} CONCLUSION PROMPT:\n{conclusion_messages}")
+        # print(f"SYMBOL {symbol} CONCLUSION PROMPT:\n{conclusion_messages}")
         conclusion = generate_answer(conclusion_messages)
         conclusions.append(conclusion)
-        print(f"SYMBOL {symbol} CONCLUSION:\n{conclusion}")
+        # print(f"SYMBOL {symbol} CONCLUSION:\n{conclusion}")
 
     final_messages = build_messages(
         request.question,
         conclusions
     )
+    print(f"FINAL PROMPT:\n{final_messages}")
     answer = generate_answer(final_messages)
-    print(f"FINAL ANSWER:\n{answer}")
+    # print(f"FINAL ANSWER:\n{answer}")
 
     return {
         "question": request.question,

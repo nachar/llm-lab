@@ -11,15 +11,11 @@ def build_conclusion_messages(retrieved_data):
     symbol = retrieved_data.get("symbol") or "UNKNOWN"
 
     system_message = f"""
-Analyze the supplied financial data and return a concise conclusion for an
-internal model comparison. Use only supplied facts. State missing evidence
-clearly. Separate observed facts from interpretations. Keep the conclusion
-under 600 characters. Do not write a human-oriented explanation or add
-information not present in the data.
-
-The symbol for this analysis is {symbol}. Start the conclusion with
-"SYMBOL {symbol}:". Refer to this symbol in every sentence that discusses
-the data. Do not substitute or include another symbol.
+Assess only the supplied data. Give a brief qualitative view: favorable,
+unfavorable, or uncertain. Output one short sentence in this format:
+"SYMBOL {symbol}: [assessment]". Do not include numbers, prices, dates,
+periods, explanations, or other symbols. Do not invent facts. If the data is
+insufficient, say the outlook is uncertain.
 """
 
     user_message = f"""
@@ -27,7 +23,7 @@ SYMBOL: {symbol}
 DATA:
 {context}
 
-Return the concise internal conclusion now.
+Return only the brief conclusion.
 """
 
     return [
@@ -50,27 +46,21 @@ def build_messages(question, conclusions):
     )
 
     system_message = """
-You are a financial analyst specialized in stocks, ETFs and cryptocurrencies.
-
-Your task is to analyze financial information using the data provided.
-
-Rules:
-- Use only the supplied data as factual evidence.
-- Never invent prices, dates, events or financial information.
-- If relevant information is missing, explicitly mention it.
-- Distinguish facts from interpretations.
-- Explain bullish and bearish signals objectively.
-- Do not make definitive investment predictions.
+Compare the supplied conclusions and choose the symbol with the most favorable
+outlook. Use only those conclusions; do not add or assume facts. Reply briefly
+with the winning symbol and a qualitative reason. Include no numbers, prices,
+dates, or periods. If there is not enough evidence to distinguish them, say
+so instead of inventing a winner.
 """
 
     user_message = f"""
 USER QUESTION:
 {question}
 
-STOCK CONCLUSIONS:
+SYMBOL CONCLUSIONS:
 {conclusion_context}
 
-Analyze the supplied stock conclusions and answer the user's question.
+Compare the symbols and return the brief answer requested.
 """
 
     return [
