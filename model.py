@@ -8,7 +8,7 @@ from mlx_vlm import load, generate
 MODEL_PATH = "/Users/hassennachar/developments/2026/ia-practice/models/qwen3.5-2b-4bit"
 
 MAX_INPUT_TOKENS = 4096
-MAX_NEW_TOKENS = 128
+MAX_NEW_TOKENS = 256
 
 MAX_MEMORY = 3 * 1024**3
 MAX_CACHE = 256 * 1024**2
@@ -56,14 +56,17 @@ def generate_answer(messages):
 
         tokenizer = processor.tokenizer
 
-        # Tokenize and enforce input limit
+        # Preserve the system instructions; never silently truncate the prompt.
         input_tokens = tokenizer.encode(
             prompt,
             add_special_tokens=False
         )
 
         if len(input_tokens) > MAX_INPUT_TOKENS:
-            input_tokens = input_tokens[-MAX_INPUT_TOKENS:]
+            raise ValueError(
+                f"Prompt has {len(input_tokens)} tokens; "
+                f"limit is {MAX_INPUT_TOKENS}."
+            )
 
         prompt = tokenizer.decode(
             input_tokens,
