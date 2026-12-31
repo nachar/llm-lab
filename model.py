@@ -7,7 +7,7 @@ from mlx_vlm import load, generate
 
 MODEL_PATH = "/Users/hassennachar/developments/2026/ia-practice/models/qwen3.5-2b-4bit"
 
-MAX_INPUT_TOKENS = 512
+MAX_INPUT_TOKENS = 4096
 MAX_NEW_TOKENS = 128
 
 MAX_MEMORY = 3 * 1024**3
