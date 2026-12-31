@@ -29,7 +29,8 @@ def retrieve_data(symbols):
             SELECT symbol, datetime, headline, summary
             FROM stock_news
             WHERE symbol = ANY(%s)
-            ORDER BY symbol, datetime DESC
+            ORDER BY datetime DESC
+            LIMIT 3
         """, (symbols,)).fetchall()
 
     return {
