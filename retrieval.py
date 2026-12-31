@@ -1,9 +1,9 @@
 from database import get_connection
 
-def retrieve_data(symbols):
-    if not symbols:
+def retrieve_data(symbol):
+    if not symbol:
         return {
-            "symbols": [],
+            "symbol": None,
             "price_history": [],
             "intraday_history": [],
             "news": []
@@ -14,27 +14,27 @@ def retrieve_data(symbols):
         price_history = connection.execute("""
             SELECT symbol, datetime, open, high, low, close, volume
             FROM asset_price_history_yearly
-            WHERE symbol = ANY(%s)
+            WHERE symbol = %s
             ORDER BY symbol, datetime ASC
-        """, (symbols,)).fetchall()
+        """, (symbol,)).fetchall()
 
         intraday_history = connection.execute("""
             SELECT symbol, datetime, open, high, low, close, volume
             FROM asset_price_history_daily
-            WHERE symbol = ANY(%s)
+            WHERE symbol = %s
             ORDER BY symbol, datetime ASC
-        """, (symbols,)).fetchall()
+        """, (symbol,)).fetchall()
 
         news = connection.execute("""
             SELECT symbol, datetime, headline, summary
             FROM stock_news
-            WHERE symbol = ANY(%s)
+            WHERE symbol = %s
             ORDER BY datetime DESC
             LIMIT 3
-        """, (symbols,)).fetchall()
+        """, (symbol,)).fetchall()
 
     return {
-        "symbols": symbols,
+        "symbol": symbol,
         "price_history": price_history,
         "intraday_history": intraday_history,
         "news": news
