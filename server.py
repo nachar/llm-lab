@@ -49,7 +49,7 @@ def ask(request: AskRequest):
         request.question,
         conclusions
     )
-    print(f"FINAL PROMPT:\n{final_messages}")
+    # print(f"FINAL PROMPT:\n{final_messages}")
     answer = generate_answer(final_messages)
     # print(f"FINAL ANSWER:\n{answer}")
 
